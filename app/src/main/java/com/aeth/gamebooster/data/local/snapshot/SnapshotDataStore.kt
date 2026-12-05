@@ -4,12 +4,14 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.core.DataStoreFactory
 import com.aeth.gamebooster.data.local.snapshot.proto.SnapshotProtos.SnapshotProto
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.NonCancellable
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
-import kotlinx.coroutines.Job
 
 /**
  * Owns one Proto DataStore instance for a normalized file path.
@@ -24,13 +26,13 @@ class SnapshotDataStore private constructor(
 ) {
     private var closed = false
 
-    suspend fun close() {
+    suspend fun close() = withContext(NonCancellable) {
         registryMutex.withLock {
-            if (closed) return
+            if (closed) return@withLock
             closed = true
             val job = scope.coroutineContext[Job]
             job?.cancelAndJoin()
-            activePaths.remove(normalizedPath, this)
+            activePaths.remove(normalizedPath, this@SnapshotDataStore)
         }
     }
 
@@ -44,7 +46,8 @@ class SnapshotDataStore private constructor(
         ): SnapshotDataStore = registryMutex.withLock {
             val file = produceFile().canonicalFile
             val path = file.path
-            check(scope.coroutineContext[Job] != null) {
+            val job = scope.coroutineContext[Job]
+            check(job != null) {
                 "SnapshotDataStore requires a CoroutineScope with a Job."
             }
             check(!activePaths.containsKey(path)) {
@@ -57,7 +60,11 @@ class SnapshotDataStore private constructor(
                 scope = scope,
                 produceFile = { file },
             )
-            SnapshotDataStore(path, scope, store).also { activePaths[path] = it }
+            SnapshotDataStore(path, scope, store).also { instance ->
+                activePaths[path] = instance
+                // Also release the guard when an owner cancels its scope without calling close().
+                job.invokeOnCompletion { activePaths.remove(path, instance) }
+            }
         }
     }
 }
