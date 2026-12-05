@@ -11,14 +11,16 @@ import com.aeth.gamebooster.domain.model.SnapshotTransactionStatus
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class BoosterStateMachineTest {
     private class FakeSnapshotStore(var dirty: SnapshotSession? = null) : SystemSnapshotStore {
         override suspend fun findDirtySnapshot(): SnapshotSession? = dirty
@@ -50,11 +52,26 @@ class BoosterStateMachineTest {
         machine.close()
     }
 
-    @Test fun lateCompletionFromOldGenerationIsIgnored() = runTest {
+    @Test fun duplicateGameConfirmedEmitsCaptureEffectOnlyOnce() = runTest {
+        val machine = machine(backgroundScope)
+        val effects = mutableListOf<BoosterEffect>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { machine.effects.collect { effects += it } }
+        machine.dispatch(BoosterEvent.DetectionStarted("session-dup", 5, "com.example.game", SessionMode.AUTO_DETECTED))
+        runCurrent()
+        machine.dispatch(BoosterEvent.GameConfirmed("session-dup", 5)); runCurrent()
+        machine.dispatch(BoosterEvent.GameConfirmed("session-dup", 5)); runCurrent()
+        assertEquals(1, effects.filterIsInstance<BoosterEffect.CaptureSnapshotAndApply>().size)
+        machine.close()
+    }
+
+    @Test fun lateCompletionFromOldSessionOrGenerationIsIgnored() = runTest {
         val machine = machine(backgroundScope)
         machine.dispatch(BoosterEvent.DetectionStarted("session-new", 8, "com.example.game", SessionMode.AUTO_DETECTED))
         runCurrent()
-        machine.dispatch(BoosterEvent.ApplyCompleted("session-old", 7))
+        machine.dispatch(BoosterEvent.ApplyCompleted("session-new", 7))
+        runCurrent()
+        assertEquals(BoosterPhase.DETECTING, machine.state.value.phase)
+        machine.dispatch(BoosterEvent.ApplyCompleted("session-old", 8))
         runCurrent()
         assertEquals(BoosterPhase.DETECTING, machine.state.value.phase)
         assertEquals("session-new", machine.state.value.sessionId)
@@ -78,24 +95,29 @@ class BoosterStateMachineTest {
                     intendedValue = "boosted-220",
                     status = SnapshotEntryStatus.PENDING,
                 ),
+                SnapshotEntry(
+                    featureKey = FeatureKey.MEDIA_VOLUME,
+                    originalValue = "original-4",
+                    intendedValue = "boosted-8",
+                    status = SnapshotEntryStatus.FAILED,
+                    lastError = "simulated process interruption",
+                ),
             ),
         )
         val store = FakeSnapshotStore(dirtySnapshot)
         val machine = BoosterStateMachine(backgroundScope, store)
         val effects = mutableListOf<BoosterEffect>()
-        backgroundScope.launch { machine.effects.collect { effects += it } }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { machine.effects.collect { effects += it } }
 
         machine.initialize()
         runCurrent()
-
         assertEquals(BoosterPhase.RESTORING, machine.state.value.phase)
         assertEquals("crashed-session", machine.state.value.sessionId)
         val recovery = effects.filterIsInstance<BoosterEffect.RecoverDirtySnapshot>().single()
-        assertEquals("original-120", recovery.snapshot.entries.single().originalValue)
+        assertEquals(listOf("original-120", "original-4"), recovery.snapshot.entries.map { it.originalValue })
+        assertEquals(listOf("PENDING", "FAILED"), recovery.snapshot.entries.map { it.status.name })
 
-        machine.dispatch(
-            BoosterEvent.DetectionStarted("new-game-session", 13, "com.example.newgame", SessionMode.AUTO_DETECTED),
-        )
+        machine.dispatch(BoosterEvent.DetectionStarted("new-game-session", 13, "com.example.newgame", SessionMode.AUTO_DETECTED))
         runCurrent()
         assertEquals(BoosterPhase.RESTORING, machine.state.value.phase)
         assertEquals("crashed-session", machine.state.value.sessionId)
@@ -104,13 +126,11 @@ class BoosterStateMachineTest {
         runCurrent()
         assertEquals(BoosterPhase.IDLE, machine.state.value.phase)
 
-        machine.dispatch(
-            BoosterEvent.DetectionStarted("new-game-session", 13, "com.example.newgame", SessionMode.AUTO_DETECTED),
-        )
+        machine.dispatch(BoosterEvent.DetectionStarted("new-game-session", 13, "com.example.newgame", SessionMode.AUTO_DETECTED))
         runCurrent()
         assertEquals(BoosterPhase.DETECTING, machine.state.value.phase)
         assertEquals("new-game-session", machine.state.value.sessionId)
-        assertTrue(effects.single() is BoosterEffect.RecoverDirtySnapshot)
+        assertEquals(1, effects.filterIsInstance<BoosterEffect.RecoverDirtySnapshot>().size)
         machine.close()
     }
 }
