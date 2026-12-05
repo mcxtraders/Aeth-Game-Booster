@@ -27,10 +27,7 @@ class BoosterStateMachine(
 
     private val worker: Job = scope.launch { for (event in events) reduce(event) }
 
-    /**
-     * Must be called before detection is enabled. A dirty durable snapshot takes precedence
-     * over every new game candidate and is forwarded unchanged to the restore coordinator.
-     */
+    /** Call before detection is enabled; a dirty durable snapshot always takes precedence. */
     suspend fun initialize() {
         dispatch(BoosterEvent.EngineStarted(snapshotStore.findDirtySnapshot()))
     }
@@ -43,8 +40,7 @@ class BoosterStateMachine(
         when (event) {
             is BoosterEvent.EngineStarted -> {
                 val snapshot = event.dirtySnapshot ?: return
-                if (!snapshot.isDirty || snapshot.entries.isEmpty()) return
-                if (current.phase != BoosterPhase.IDLE) return
+                if (!snapshot.isDirty || snapshot.entries.isEmpty() || current.phase != BoosterPhase.IDLE) return
                 mutableState.value = BoosterState(
                     phase = BoosterPhase.RESTORING,
                     sessionId = snapshot.sessionId,
@@ -88,11 +84,6 @@ class BoosterStateMachine(
                     mutableState.value = current.copy(degradedFeatures = event.unresolvedFeatures)
                     mutableEffects.emit(BoosterEffect.RestoreNeedsAttention(event.sessionId, event.generationId, event.unresolvedFeatures))
                 }
-            }
-            is BoosterEvent.RecoveryRequested -> {
-                if (current.phase != BoosterPhase.IDLE || event.sessionId.isBlank() || event.generationId <= current.generationId) return
-                mutableState.value = BoosterState(phase = BoosterPhase.RESTORING, sessionId = event.sessionId, generationId = event.generationId)
-                // Kept for explicit recovery requests; automatic startup recovery uses EngineStarted.
             }
             is BoosterEvent.RetryRestoreRequested -> {
                 if (!current.matches(event.sessionId, event.generationId) || current.phase != BoosterPhase.RESTORING) return
