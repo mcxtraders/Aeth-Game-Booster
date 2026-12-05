@@ -1,5 +1,6 @@
 package com.aeth.gamebooster.domain.engine
 
+import com.aeth.gamebooster.domain.contracts.SystemSnapshotStore
 import com.aeth.gamebooster.domain.model.BoosterPhase
 import com.aeth.gamebooster.domain.model.BoosterState
 import kotlinx.coroutines.CoroutineScope
@@ -14,7 +15,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /** Single-writer actor. Async side effects must return session/generation-bound events. */
-class BoosterStateMachine(scope: CoroutineScope) {
+class BoosterStateMachine(
+    scope: CoroutineScope,
+    private val snapshotStore: SystemSnapshotStore,
+) {
     private val events = Channel<BoosterEvent>(Channel.UNLIMITED)
     private val mutableState = MutableStateFlow(BoosterState())
     private val mutableEffects = MutableSharedFlow<BoosterEffect>(extraBufferCapacity = 32)
@@ -23,12 +27,31 @@ class BoosterStateMachine(scope: CoroutineScope) {
 
     private val worker: Job = scope.launch { for (event in events) reduce(event) }
 
+    /**
+     * Must be called before detection is enabled. A dirty durable snapshot takes precedence
+     * over every new game candidate and is forwarded unchanged to the restore coordinator.
+     */
+    suspend fun initialize() {
+        dispatch(BoosterEvent.EngineStarted(snapshotStore.findDirtySnapshot()))
+    }
+
     suspend fun dispatch(event: BoosterEvent) = events.send(event)
     fun close() { events.close(); worker.cancel() }
 
     private suspend fun reduce(event: BoosterEvent) {
         val current = mutableState.value
         when (event) {
+            is BoosterEvent.EngineStarted -> {
+                val snapshot = event.dirtySnapshot ?: return
+                if (!snapshot.isDirty || snapshot.entries.isEmpty()) return
+                if (current.phase != BoosterPhase.IDLE) return
+                mutableState.value = BoosterState(
+                    phase = BoosterPhase.RESTORING,
+                    sessionId = snapshot.sessionId,
+                    generationId = snapshot.generationId,
+                )
+                mutableEffects.emit(BoosterEffect.RecoverDirtySnapshot(snapshot))
+            }
             is BoosterEvent.DetectionStarted -> {
                 if (current.phase != BoosterPhase.IDLE || event.sessionId.isBlank() ||
                     event.targetPackage.isBlank() || event.generationId <= current.generationId
@@ -69,7 +92,7 @@ class BoosterStateMachine(scope: CoroutineScope) {
             is BoosterEvent.RecoveryRequested -> {
                 if (current.phase != BoosterPhase.IDLE || event.sessionId.isBlank() || event.generationId <= current.generationId) return
                 mutableState.value = BoosterState(phase = BoosterPhase.RESTORING, sessionId = event.sessionId, generationId = event.generationId)
-                mutableEffects.emit(BoosterEffect.RecoverDirtySnapshot(event.sessionId, event.generationId))
+                // Kept for explicit recovery requests; automatic startup recovery uses EngineStarted.
             }
             is BoosterEvent.RetryRestoreRequested -> {
                 if (!current.matches(event.sessionId, event.generationId) || current.phase != BoosterPhase.RESTORING) return
