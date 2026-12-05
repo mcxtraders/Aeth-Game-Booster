@@ -9,10 +9,13 @@ import com.aeth.gamebooster.domain.model.SnapshotEntryStatus
 import com.aeth.gamebooster.domain.model.SnapshotSession
 import com.aeth.gamebooster.domain.model.SnapshotTransactionStatus
 
-/**
- * Converts between domain snapshots and the versioned protobuf persistence model.
- * Unknown schema versions or enum values fail closed; they must never become an empty snapshot.
- */
+class UnsupportedSnapshotSchemaException(val version: Int) :
+    Exception("Unsupported snapshot schema version: $version")
+
+class InvalidSnapshotDataException(message: String, cause: Throwable? = null) :
+    Exception(message, cause)
+
+/** Converts between domain snapshots and the versioned protobuf persistence model. */
 object SnapshotMapper {
     const val CURRENT_SCHEMA_VERSION: Int = 1
 
@@ -33,13 +36,9 @@ object SnapshotMapper {
                     .setFeatureKey(entry.featureKey.name)
                     .setOriginalValue(entry.originalValue)
                     .setIntendedValue(entry.intendedValue)
-                    .apply {
-                        entry.appliedValue?.let { setAppliedValue(it) }
-                    }
+                    .apply { entry.appliedValue?.let(::setAppliedValue) }
                     .setStatus(entry.status.name)
-                    .apply {
-                        entry.lastError?.let { setLastError(it) }
-                    }
+                    .apply { entry.lastError?.let(::setLastError) }
                     .build(),
             )
         }
@@ -47,20 +46,23 @@ object SnapshotMapper {
     }
 
     fun toDomain(proto: SnapshotProto): SnapshotSession {
-        require(proto.schemaVersion == CURRENT_SCHEMA_VERSION) {
-            "Unsupported snapshot schema version: ${proto.schemaVersion}"
+        if (proto.schemaVersion != CURRENT_SCHEMA_VERSION) {
+            throw UnsupportedSnapshotSchemaException(proto.schemaVersion)
         }
-
-        return SnapshotSession(
-            sessionId = proto.sessionId,
-            generationId = proto.generationId,
-            targetPackage = proto.targetPackage,
-            mode = enumValueOf<SessionMode>(proto.sessionMode),
-            createdAtEpochMs = proto.createdAtEpochMs,
-            isDirty = proto.isDirty,
-            transactionStatus = enumValueOf<SnapshotTransactionStatus>(proto.transactionStatus),
-            entries = proto.entriesList.map(::entryToDomain),
-        )
+        return try {
+            SnapshotSession(
+                sessionId = proto.sessionId,
+                generationId = proto.generationId,
+                targetPackage = proto.targetPackage,
+                mode = enumValueOf<SessionMode>(proto.sessionMode),
+                createdAtEpochMs = proto.createdAtEpochMs,
+                isDirty = proto.isDirty,
+                transactionStatus = enumValueOf<SnapshotTransactionStatus>(proto.transactionStatus),
+                entries = proto.entriesList.map(::entryToDomain),
+            )
+        } catch (error: IllegalArgumentException) {
+            throw InvalidSnapshotDataException("Snapshot contains invalid fields or enum values.", error)
+        }
     }
 
     private fun entryToDomain(proto: SnapshotEntryProto): SnapshotEntry =
