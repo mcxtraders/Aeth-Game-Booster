@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.protobuf)
 }
 android {
     namespace = "com.aeth.gamebooster"
@@ -20,8 +21,14 @@ android {
     testOptions { unitTests.isReturnDefaultValues = true }
 }
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
+
+protobuf {
+    protoc { artifact = "com.google.protobuf:protoc:4.29.3" }
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
+    implementation(libs.protobuf.java)
     implementation(libs.kotlinx.coroutines.core)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
