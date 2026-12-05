@@ -29,7 +29,7 @@ class BoosterStateMachineTest {
         override suspend fun recordFeatureApplied(
             sessionId: String,
             generationId: Long,
-            featureKey: String,
+            featureKey: FeatureKey,
             appliedValue: String,
         ) = error("Not used by M1 tests")
         override suspend fun recordRestoreResult(
