@@ -1,0 +1,6 @@
+package com.aeth.gamebooster.domain.model
+
+enum class FeatureKey {
+    DISPLAY_BRIGHTNESS, BRIGHTNESS_MODE, SCREEN_ORIENTATION, DND_FILTER,
+    MEDIA_VOLUME, NETWORK_SHIELD, OVERLAY, TELEMETRY,
+}
