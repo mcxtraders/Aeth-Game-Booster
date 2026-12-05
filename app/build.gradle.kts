@@ -38,6 +38,7 @@ protobuf {
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.protobuf.java)
+    implementation(libs.androidx.datastore.core)
     implementation(libs.kotlinx.coroutines.core)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
