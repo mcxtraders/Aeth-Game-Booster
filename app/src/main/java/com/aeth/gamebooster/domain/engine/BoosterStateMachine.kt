@@ -22,6 +22,7 @@ class BoosterStateMachine(
     private val events = Channel<BoosterEvent>(Channel.UNLIMITED)
     private val mutableState = MutableStateFlow(BoosterState())
     private val mutableEffects = MutableSharedFlow<BoosterEffect>(extraBufferCapacity = 32)
+    private var captureRequestedFor: Pair<String, Long>? = null
     val state: StateFlow<BoosterState> = mutableState.asStateFlow()
     val effects: SharedFlow<BoosterEffect> = mutableEffects.asSharedFlow()
 
@@ -60,6 +61,9 @@ class BoosterStateMachine(
             }
             is BoosterEvent.GameConfirmed -> {
                 if (!current.matches(event.sessionId, event.generationId) || current.phase != BoosterPhase.DETECTING) return
+                val token = event.sessionId to event.generationId
+                if (captureRequestedFor == token) return
+                captureRequestedFor = token
                 mutableEffects.emit(
                     BoosterEffect.CaptureSnapshotAndApply(
                         event.sessionId, event.generationId, current.targetPackage ?: return,
@@ -79,6 +83,7 @@ class BoosterStateMachine(
             is BoosterEvent.RestoreCompleted -> {
                 if (!current.matches(event.sessionId, event.generationId) || current.phase != BoosterPhase.RESTORING) return
                 if (event.unresolvedFeatures.isEmpty()) {
+                    captureRequestedFor = null
                     mutableState.value = BoosterState(generationId = current.generationId)
                 } else {
                     mutableState.value = current.copy(degradedFeatures = event.unresolvedFeatures)
