@@ -17,13 +17,29 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class BoosterStateMachineTest {
     private class FakeSnapshotStore(var dirty: SnapshotSession? = null) : SystemSnapshotStore {
         override suspend fun findDirtySnapshot(): SnapshotSession? = dirty
+        override suspend fun createSnapshot(snapshot: SnapshotSession) = error("Not used by M1 tests")
+        override suspend fun markSnapshotCommitted(sessionId: String, generationId: Long) = error("Not used by M1 tests")
+        override suspend fun markApplying(sessionId: String, generationId: Long) = error("Not used by M1 tests")
+        override suspend fun recordFeatureApplied(
+            sessionId: String,
+            generationId: Long,
+            featureKey: String,
+            appliedValue: String,
+        ) = error("Not used by M1 tests")
+        override suspend fun recordRestoreResult(
+            sessionId: String,
+            generationId: Long,
+            featureKey: String,
+            status: SnapshotEntryStatus,
+            lastError: String?,
+        ) = error("Not used by M1 tests")
+        override suspend fun markSnapshotCompleted(sessionId: String, generationId: Long) = error("Not used by M1 tests")
     }
 
     private fun machine(scope: kotlinx.coroutines.CoroutineScope) =
