@@ -1,5 +1,6 @@
 package com.aeth.gamebooster.domain.contracts
 
+import com.aeth.gamebooster.domain.model.FeatureKey
 import com.aeth.gamebooster.domain.model.SnapshotEntryStatus
 import com.aeth.gamebooster.domain.model.SnapshotSession
 
@@ -26,7 +27,7 @@ interface SystemSnapshotStore {
     suspend fun recordFeatureApplied(
         sessionId: String,
         generationId: Long,
-        featureKey: String,
+        featureKey: FeatureKey,
         appliedValue: String,
     )
 
