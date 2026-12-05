@@ -1,8 +1,9 @@
 package com.aeth.gamebooster.data.repository
 
-import androidx.datastore.core.CorruptionException
 import com.aeth.gamebooster.core.persistence.SnapshotPersistenceException
 import com.aeth.gamebooster.data.local.snapshot.SnapshotDataStore
+import com.aeth.gamebooster.data.local.snapshot.SnapshotMapper
+import com.aeth.gamebooster.data.local.snapshot.proto.SnapshotProtos.SnapshotProto
 import com.aeth.gamebooster.domain.model.FeatureKey
 import com.aeth.gamebooster.domain.model.SessionMode
 import com.aeth.gamebooster.domain.model.SnapshotEntry
@@ -12,6 +13,7 @@ import com.aeth.gamebooster.domain.model.SnapshotTransactionStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
@@ -63,6 +65,16 @@ class SnapshotRepositoryTest {
     fun m2T03_newRepositoryInstanceRecoversDirtySnapshotAfterRestart() = runTest {
         val file = snapshotFile()
         val (oldStore, oldRepository) = newRepository(file)
+        val duplicateScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val duplicateError = try {
+            SnapshotDataStore.create(produceFile = { file }, scope = duplicateScope)
+            null
+        } catch (caught: IllegalStateException) {
+            caught
+        }
+        assertNotNull(duplicateError)
+        duplicateScope.cancel()
+
         val expected = snapshot()
         oldRepository.createSnapshot(expected)
         oldStore.close()
@@ -78,6 +90,10 @@ class SnapshotRepositoryTest {
         val (store, repository) = newRepository(file)
         repository.createSnapshot(snapshot())
         repeat(3) { repository.recordFeatureApplied("session-1", 1L, FeatureKey.DISPLAY_BRIGHTNESS, "75") }
+        repository.recordRestoreResult(
+            "session-1", 1L, FeatureKey.DISPLAY_BRIGHTNESS.name, SnapshotEntryStatus.FAILED,
+            "temporary restore failure",
+        )
         repository.recordRestoreResult(
             "session-1", 1L, FeatureKey.DISPLAY_BRIGHTNESS.name, SnapshotEntryStatus.RESTORED,
         )
@@ -167,8 +183,8 @@ class SnapshotRepositoryTest {
         val file = snapshotFile()
         val (store, repository) = newRepository(file)
         val outcomes = listOf(
-            async(Dispatchers.Default) { runCatching { repository.createSnapshot(snapshot("session-A", 1L)) } },
-            async(Dispatchers.Default) { runCatching { repository.createSnapshot(snapshot("session-B", 2L)) } },
+            async(Dispatchers.Default) { runCatching { repository.createSnapshot(snapshot("same-session", 1L)) } },
+            async(Dispatchers.Default) { runCatching { repository.createSnapshot(snapshot("same-session", 2L)) } },
         ).awaitAll()
 
         assertEquals(1, outcomes.count { it.isSuccess })
@@ -195,6 +211,50 @@ class SnapshotRepositoryTest {
         assertTrue(error is SnapshotPersistenceException.CorruptedStorage)
         assertFalse(error is SnapshotPersistenceException.IoFailure)
         newStore.close()
+    }
+
+
+    @Test
+    fun unsupportedSchemaIsMappedToExplicitPersistenceException() = runTest {
+        val (store, repository) = newRepository(snapshotFile())
+        val unsupported = SnapshotProto.newBuilder()
+            .setSchemaVersion(SnapshotMapper.CURRENT_SCHEMA_VERSION + 1)
+            .setSessionId("future-session")
+            .setGenerationId(1L)
+            .setTargetPackage("com.example.game")
+            .setSessionMode(SessionMode.MANUAL_LAUNCH.name)
+            .setCreatedAtEpochMs(1L)
+            .setIsDirty(true)
+            .setTransactionStatus(SnapshotTransactionStatus.PREPARING.name)
+            .build()
+        store.data.updateData { unsupported }
+
+        val error = try {
+            repository.findDirtySnapshot()
+            null
+        } catch (caught: SnapshotPersistenceException) {
+            caught
+        }
+        assertTrue(error is SnapshotPersistenceException.UnsupportedSchema)
+        store.close()
+    }
+
+    @Test
+    fun invalidEnumValueIsMappedToInvalidDataNotCorruption() = runTest {
+        val (store, repository) = newRepository(snapshotFile())
+        val invalid = SnapshotMapper.toProto(snapshot()).toBuilder()
+            .setSessionMode("UNKNOWN_MODE")
+            .build()
+        store.data.updateData { invalid }
+
+        val error = try {
+            repository.findDirtySnapshot()
+            null
+        } catch (caught: SnapshotPersistenceException) {
+            caught
+        }
+        assertTrue(error is SnapshotPersistenceException.InvalidData)
+        store.close()
     }
 
     private fun snapshotFile(): File = File(tmpFolder.root, "snapshot-${System.nanoTime()}.pb")
