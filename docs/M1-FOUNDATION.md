@@ -21,3 +21,9 @@ Status: implementation started on feat/m1-foundation.
 - Android Gradle Plugin 8.13.2, Kotlin 2.2.21.
 
 The repository does not yet include Gradle wrapper scripts/JAR. Generate them locally with Gradle 8.13 (gradle wrapper --gradle-version 8.13) before using ./gradlew.
+
+## Production startup ordering constraint
+- `BoosterStateMachine.effects` is a non-replaying SharedFlow. A cold-start recovery effect can be missed if `initialize()` runs before its collector is active.
+- In M3 `GameWatcherService` / the owning coordinator, start and confirm the `effects` collector before calling `initialize()`. Do not rely on merely launching a collector and assuming it has subscribed.
+- Keep the collector alive for the engine owner's lifetime; route `RecoverDirtySnapshot` to the snapshot recovery coordinator and dispatch its sessionId/generationId-bound completion event back to the state machine.
+- Add a service-startup integration test proving dirty-snapshot recovery is observed when the service starts from a cold process.
