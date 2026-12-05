@@ -37,19 +37,23 @@ class SnapshotRepository(
         }
         val newProto = SnapshotMapper.toProto(snapshot)
         dataStore.updateData { current ->
-            if (current != SnapshotProto.getDefaultInstance() && current.isDirty) {
-                val active = decode(current)
-                if (active.sessionId != snapshot.sessionId ||
-                    active.generationId != snapshot.generationId
-                ) {
-                    throw SnapshotPersistenceException.ActiveSnapshotExists
-                }
-                if (active == snapshot) current
-                else throw SnapshotPersistenceException.InvalidData(
-                    IllegalStateException("An active transaction cannot be replaced in place."),
-                )
-            } else {
+            if (current == SnapshotProto.getDefaultInstance()) {
                 newProto
+            } else {
+                val persisted = decode(current)
+                if (persisted.isDirty) {
+                    if (persisted.sessionId != snapshot.sessionId ||
+                        persisted.generationId != snapshot.generationId
+                    ) {
+                        throw SnapshotPersistenceException.ActiveSnapshotExists
+                    }
+                    if (persisted == snapshot) current
+                    else throw SnapshotPersistenceException.InvalidData(
+                        IllegalStateException("An active transaction cannot be replaced in place."),
+                    )
+                } else {
+                    newProto
+                }
             }
         }
         Unit
