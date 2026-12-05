@@ -1,0 +1,30 @@
+syntax = "proto3";
+
+package aeth.gamebooster.snapshot;
+
+option java_package = "com.aeth.gamebooster.data.local.snapshot.proto";
+option java_outer_classname = "SnapshotProtos";
+option java_multiple_files = false;
+
+// Durable representation of the single active system snapshot.
+// Increment schema_version only with an explicit backward-compatible migration.
+message SnapshotProto {
+  int32 schema_version = 1;
+  string session_id = 2;
+  int64 generation_id = 3;
+  string target_package = 4;
+  string session_mode = 5;
+  int64 created_at_epoch_ms = 6;
+  bool is_dirty = 7;
+  string transaction_status = 8;
+  repeated SnapshotEntryProto entries = 9;
+}
+
+message SnapshotEntryProto {
+  string feature_key = 1;
+  string original_value = 2;
+  string intended_value = 3;
+  optional string applied_value = 4;
+  string status = 5;
+  optional string last_error = 6;
+}
