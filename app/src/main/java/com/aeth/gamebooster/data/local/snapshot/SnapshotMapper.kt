@@ -34,11 +34,11 @@ object SnapshotMapper {
                     .setOriginalValue(entry.originalValue)
                     .setIntendedValue(entry.intendedValue)
                     .apply {
-                        entry.appliedValue?.let(::setAppliedValue)
+                        entry.appliedValue?.let { setAppliedValue(it) }
                     }
                     .setStatus(entry.status.name)
                     .apply {
-                        entry.lastError?.let(::setLastError)
+                        entry.lastError?.let { setLastError(it) }
                     }
                     .build(),
             )
