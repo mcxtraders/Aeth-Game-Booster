@@ -1,7 +1,7 @@
 package com.aeth.gamebooster.domain.model
 
 enum class SnapshotTransactionStatus { PREPARING, COMMITTED, APPLYING, RESTORING, COMPLETED, NEEDS_RECOVERY }
-enum class SnapshotEntryStatus { PENDING, APPLIED, RESTORED, SKIPPED, FAILED, USER_OVERRIDDEN }
+enum class SnapshotEntryStatus { PENDING, RESTORED, SKIPPED, FAILED, USER_OVERRIDDEN }
 enum class SessionMode { AUTO_DETECTED, MANUAL_LAUNCH }
 
 data class SnapshotEntry(
