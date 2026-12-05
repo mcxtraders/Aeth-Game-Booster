@@ -49,7 +49,7 @@ class SnapshotMapperTest {
             .setSchemaVersion(SnapshotMapper.CURRENT_SCHEMA_VERSION + 1)
             .build()
 
-        assertThrows(IllegalArgumentException::class.java) {
+        assertThrows(UnsupportedSnapshotSchemaException::class.java) {
             SnapshotMapper.toDomain(proto)
         }
     }
