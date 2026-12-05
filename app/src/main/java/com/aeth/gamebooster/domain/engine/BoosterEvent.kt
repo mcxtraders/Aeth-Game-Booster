@@ -11,6 +11,5 @@ sealed interface BoosterEvent {
     data class ApplyCompleted(val sessionId: String, val generationId: Long, val degradedFeatures: Set<FeatureKey> = emptySet()) : BoosterEvent
     data class StopRequested(val sessionId: String, val generationId: Long) : BoosterEvent
     data class RestoreCompleted(val sessionId: String, val generationId: Long, val unresolvedFeatures: Set<FeatureKey> = emptySet()) : BoosterEvent
-    data class RecoveryRequested(val sessionId: String, val generationId: Long) : BoosterEvent
     data class RetryRestoreRequested(val sessionId: String, val generationId: Long) : BoosterEvent
 }
