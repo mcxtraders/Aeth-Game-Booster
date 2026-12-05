@@ -27,6 +27,9 @@ data class SnapshotSession(
         require(sessionId.isNotBlank() && generationId > 0L && targetPackage.isNotBlank())
         require(createdAtEpochMs >= 0L)
         require(entries.map { it.featureKey }.distinct().size == entries.size)
+        require(isDirty || entries.all { it.status in setOf(SnapshotEntryStatus.RESTORED, SnapshotEntryStatus.SKIPPED, SnapshotEntryStatus.USER_OVERRIDDEN) }) {
+            "A clean snapshot may contain only terminal restoration statuses"
+        }
     }
     val hasUnresolvedEntries: Boolean
         get() = entries.any { it.status == SnapshotEntryStatus.PENDING || it.status == SnapshotEntryStatus.FAILED }
