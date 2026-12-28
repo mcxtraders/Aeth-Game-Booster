@@ -24,3 +24,6 @@ Xshift is an Android game-session companion focused on reliable game detection, 
 - Kotlin 2.2.21
 
 The repository currently does not include Gradle wrapper scripts/JAR. Generate the wrapper locally with Gradle 8.13 before using `./gradlew`.
+
+
+CI builds run on GitHub-hosted Android SDK images; successful debug APKs are published as workflow artifacts.
