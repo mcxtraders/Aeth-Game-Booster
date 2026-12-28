@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,7 +52,8 @@ class MainActivity : ComponentActivity() {
                     },
                     startOverlay = {
                         if (Settings.canDrawOverlays(this)) startForegroundService(Intent(this, OverlayService::class.java))
-                    }
+                    },
+                    stopOverlay = { stopService(Intent(this, OverlayService::class.java)) }
                 )
             }
         }
@@ -76,12 +78,14 @@ private fun XshiftHome(
     saveGames: (Set<String>) -> Unit,
     overlayAllowed: () -> Boolean,
     openOverlaySettings: () -> Unit,
-    startOverlay: () -> Unit
+    startOverlay: () -> Unit,
+    stopOverlay: () -> Unit
 ) {
     val apps = remember { mutableStateListOf<GameApp>() }
     val saved = remember { mutableStateListOf<String>() }
     var tab by remember { mutableStateOf("EXPLORE") }
     var overlayReady by remember { mutableStateOf(overlayAllowed()) }
+    var overlayActive by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Xshift is ready. Add a game to your library.") }
 
     LaunchedEffect(Unit) {
@@ -116,27 +120,31 @@ private fun XshiftHome(
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatCard("MY GAMES", saved.size.toString(), Modifier.weight(1f))
-                StatCard("OVERLAY", if (overlayReady) "READY" else "SETUP", Modifier.weight(1f))
-                StatCard("BACKEND", "SHIZUKU", Modifier.weight(1f))
+                StatCard("MY GAMES", saved.size.toString(), Modifier.weight(1f), true)
+                StatCard("OVERLAY", if (overlayReady) "READY" else "NEED SETUP", Modifier.weight(1f), overlayReady)
+                StatCard("BACKEND", "NEED SETUP", Modifier.weight(1f), false)
             }
             Surface(Modifier.fillMaxWidth(), color = CardBg, shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("FLOATING GAME PANEL", color = Muted, fontSize = 10.sp, letterSpacing = 1.4.sp)
-                    Text(if (overlayReady) "Overlay permission granted" else "Enable floating controls",
-                        color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Text("The panel is user-started and stays separate from game launching.",
-                        color = Muted, fontSize = 11.sp)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text("FLOATING GAME PANEL", color = Muted, fontSize = 10.sp, letterSpacing = 1.4.sp)
+                            Text(if (overlayReady) "Floating controls" else "Permission required", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            Text(if (overlayActive) "Panel session is enabled." else "Enable the in-game quick panel.", color = Muted, fontSize = 11.sp)
+                        }
+                        Switch(checked = overlayActive, onCheckedChange = { enabled ->
+                            if (enabled) {
+                                if (overlayAllowed()) { overlayReady = true; startOverlay(); overlayActive = true }
+                                else { openOverlaySettings(); status = "Allow display over other apps, then return and enable the panel." }
+                            } else { stopOverlay(); overlayActive = false }
+                        })
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = {
-                            if (overlayAllowed()) { overlayReady = true; startOverlay() }
-                            else openOverlaySettings()
-                        }, colors = ButtonDefaults.buttonColors(containerColor = Red)) {
-                            Text(if (overlayReady) "SHOW PANEL" else "GRANT OVERLAY")
-                        }
-                        OutlinedButton(onClick = { status = "Shizuku API is included; connection and UserService are the next integration step." }) {
-                            Text("SHIZUKU STATUS")
-                        }
+                        OutlinedButton(onClick = {
+                            overlayReady = overlayAllowed()
+                            if (overlayReady) { startOverlay(); overlayActive = true } else openOverlaySettings()
+                        }) { Text(if (overlayReady) "START PANEL" else "GRANT PERMISSION") }
+                        OutlinedButton(onClick = { status = "Shizuku is not connected yet. Backend integration remains in progress." }) { Text("BACKEND DETAILS") }
                     }
                 }
             }
@@ -163,17 +171,21 @@ private fun XshiftHome(
                     })
                 }
             }
+            Text(when (tab) { "HANDHELD" -> "HANDHELD MODE  •  Landscape game launcher"; "GAMEPAD" -> "GAMEPAD MODE  •  Controller-ready library"; else -> "EXPLORE  •  Installed games and library" }, color = Muted, fontSize = 10.sp)
             Text(status, Modifier.align(Alignment.CenterHorizontally), color = Muted, fontSize = 10.sp)
         }
     }
 }
 
 @Composable
-private fun StatCard(label: String, value: String, modifier: Modifier = Modifier) {
+private fun StatCard(label: String, value: String, modifier: Modifier = Modifier, ready: Boolean = false) {
     Surface(modifier, color = CardBg, shape = RoundedCornerShape(11.dp)) {
         Column(Modifier.padding(11.dp)) {
             Text(label, color = Muted, fontSize = 9.sp)
-            Text(value, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Box(Modifier.size(6.dp).background(if (ready) Color(0xFF45C486) else Color(0xFFE3A64B), RoundedCornerShape(50)))
+                Text(value, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 1)
+            }
         }
     }
 }
