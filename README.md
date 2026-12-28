@@ -5,9 +5,11 @@ Xshift is an Android game-session companion focused on reliable game detection, 
 > Repository identity remains **Aeth-Game-Booster**. The product and application brand is **Xshift**.
 
 ## Current build
-- Android application shell with a native Jetpack Compose dashboard.
-- Dark Xshift visual identity with a chartreuse accent.
-- No device settings are modified by the current UI foundation.
+- Native Jetpack Compose dashboard with Xshift dark / chartreuse identity.
+- Local game library backed by Android SharedPreferences.
+- Installed launcher-app discovery and one-tap launch for saved games.
+- Local session label with a manual end-session control.
+- No device settings are modified; game detection and reversible tuning are not yet wired to OEM APIs.
 
 ## Engineering principles
 - Kotlin-first native Android app.
