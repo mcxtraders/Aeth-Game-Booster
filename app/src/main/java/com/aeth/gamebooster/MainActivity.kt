@@ -10,6 +10,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -95,7 +97,7 @@ private fun XshiftHome(
     }
 
     Surface(Modifier.fillMaxSize(), color = Bg) {
-        Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column {
                     Text("XSHIFT", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
@@ -151,8 +153,14 @@ private fun XshiftHome(
                 Text("MY GAME LIBRARY", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 Text("${saved.size} ADDED", color = Muted, fontSize = 10.sp)
             }
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                items(saved.toList(), key = { it }) { pkg ->
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("MY GAME LIBRARY", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text("${saved.size} ADDED", color = Muted, fontSize = 10.sp)
+                if (saved.isEmpty()) {
+                    Text("No games added yet. Choose a game below and tap ADD.", color = Muted, fontSize = 11.sp,
+                        modifier = Modifier.padding(vertical = 8.dp))
+                }
+                saved.toList().forEach { pkg ->
                     val app = apps.firstOrNull { it.packageName == pkg }
                     if (app != null) GameRow(app.label, app.packageName, "PLAY", {
                         if (!launchGame(pkg)) status = "Could not launch ${app.label}."
@@ -160,14 +168,20 @@ private fun XshiftHome(
                         saved.remove(pkg); saveGames(saved.toSet())
                     })
                 }
-                item {
-                    Spacer(Modifier.height(5.dp))
+                Spacer(Modifier.height(5.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("INSTALLED APPS", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("${apps.size} FOUND", color = Muted, fontSize = 9.sp)
                 }
-                items(apps.filter { it.packageName !in saved }, key = { it.packageName }) { app ->
-                    GameRow(app.label, app.packageName, "ADD", {
-                        saved.add(app.packageName); saveGames(saved.toSet()); status = "${app.label} added."
-                    })
+                if (apps.isEmpty()) {
+                    Text("No launchable apps found. Check app visibility and reload Xshift.", color = Muted, fontSize = 11.sp,
+                        modifier = Modifier.padding(vertical = 8.dp))
+                } else {
+                    apps.filter { it.packageName !in saved }.forEach { app ->
+                        GameRow(app.label, app.packageName, "ADD", {
+                            saved.add(app.packageName); saveGames(saved.toSet()); status = "${app.label} added."
+                        })
+                    }
                 }
             }
             Text(when (tab) { "HANDHELD" -> "HANDHELD MODE  •  Landscape game launcher"; "GAMEPAD" -> "GAMEPAD MODE  •  Controller-ready library"; else -> "EXPLORE  •  Installed games and library" }, color = Muted, fontSize = 10.sp)
