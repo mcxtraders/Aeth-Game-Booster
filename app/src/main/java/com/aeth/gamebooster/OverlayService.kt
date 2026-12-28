@@ -165,7 +165,7 @@ class OverlayService : Service() {
                 MotionEvent.ACTION_MOVE -> {
                     params.x = startX - (event.rawX - touchX).toInt()
                     params.y = startY + (event.rawY - touchY).toInt()
-                    try { windowManager?.updateViewLayout(panel, params) } catch (_: RuntimeException) {}
+                    try { panel?.let { windowManager?.updateViewLayout(it, params) } } catch (_: RuntimeException) {}
                     return true
                 }
             }
