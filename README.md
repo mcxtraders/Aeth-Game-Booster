@@ -1,15 +1,24 @@
-# Aeth Game Booster
+# Xshift — Boost Your Games
 
-Android-first game session manager and system tuning companion.
+Xshift is an Android game-session companion focused on reliable game detection, reversible device tuning, and clear reporting of OEM capability limits.
 
-## Current milestone
-M1 — Foundation & Domain Contracts is being implemented on feat/m1-foundation. See docs/M1-FOUNDATION.md.
+> Repository identity remains **Aeth-Game-Booster**. The product and application brand is **Xshift**.
 
-## Architecture direction
-- Native Android app, Kotlin-first, Jetpack Compose planned for the UI layer.
-- Clean Architecture with pure Kotlin domain contracts.
-- Single-writer state machine using sequential events and immutable StateFlow state.
-- Transactional snapshot-before-mutate and per-feature recovery.
-- Android/OEM capabilities are best-effort and explicitly reported; no unsupported FPS, ping, or process-killing claims.
+## Current build
+- Android application shell with a native Jetpack Compose dashboard.
+- Dark Xshift visual identity with a chartreuse accent.
+- No device settings are modified by the current UI foundation.
 
-The main branch is kept untouched while milestone work is developed on feature branches.
+## Engineering principles
+- Kotlin-first native Android app.
+- Clean Architecture and a single-writer state machine.
+- Snapshot-before-mutate and explicit restore handling.
+- Best-effort OEM capabilities; no unsupported FPS, ping, or process-killing claims.
+
+## Build
+- JDK 17
+- Android SDK Platform 36
+- Gradle 8.13 / Android Gradle Plugin 8.13.2
+- Kotlin 2.2.21
+
+The repository currently does not include Gradle wrapper scripts/JAR. Generate the wrapper locally with Gradle 8.13 before using `./gradlew`.
