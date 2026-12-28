@@ -36,6 +36,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private val Background = Color(0xFF090B10)
 private val Panel = Color(0xFF141923)
@@ -50,7 +52,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme {
                 XshiftHome(
-                    loadApps = { loadLaunchableApps() },
+                    loadApps = { withContext(Dispatchers.IO) { loadLaunchableApps() } },
                     launchGame = { packageName -> launchGame(packageName) },
                     loadSavedGames = {
                         getSharedPreferences("xshift", MODE_PRIVATE)
@@ -93,7 +95,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun XshiftHome(
-    loadApps: () -> List<GameApp>,
+    loadApps: suspend () -> List<GameApp>,
     launchGame: (String) -> Boolean,
     loadSavedGames: () -> Set<String>,
     saveGames: (Set<String>) -> Unit,
