@@ -14,7 +14,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -120,7 +119,7 @@ private fun XshiftHome(
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatCard("MY GAMES", saved.size.toString(), Modifier.weight(1f), true)
+                StatCard("MY GAMES", saved.size.toString(), Modifier.weight(1f), saved.isNotEmpty())
                 StatCard("OVERLAY", if (overlayReady) "READY" else "NEED SETUP", Modifier.weight(1f), overlayReady)
                 StatCard("BACKEND", "NEED SETUP", Modifier.weight(1f), false)
             }
